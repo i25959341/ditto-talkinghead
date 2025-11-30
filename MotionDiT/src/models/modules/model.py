@@ -5,6 +5,7 @@ from einops import rearrange
 from einops.layers.torch import Rearrange
 from torch import Tensor
 from torch.nn import functional as F
+from fla.layers import LinearAttention
 
 from .rotary_embedding_torch import RotaryEmbedding
 from .utils import PositionalEncoding, SinusoidalPosEmb, prob_mask_like
@@ -48,9 +49,20 @@ class TransformerEncoderLayer(nn.Module):
         rotary=None,
     ) -> None:
         super().__init__()
-        self.self_attn = nn.MultiheadAttention(
-            d_model, nhead, dropout=dropout, batch_first=batch_first
+        # self.self_attn = nn.MultiheadAttention(
+        #     d_model, 
+        #     nhead, 
+        #     dropout=dropout, 
+        #     batch_first=batch_first
+        # )
+        self.self_attn = LinearAttention(
+            dim=d_model,
+            heads=nhead,
+            dropout=dropout,
+            bias=True,
+            context_dim=None  # self-attention → query = key = value
         )
+
         # Implementation of Feedforward model
         self.linear1 = nn.Linear(d_model, dim_feedforward)
         self.dropout = nn.Dropout(dropout)
@@ -119,11 +131,27 @@ class FiLMTransformerDecoderLayer(nn.Module):
         rotary=None,
     ):
         super().__init__()
-        self.self_attn = nn.MultiheadAttention(
-            d_model, nhead, dropout=dropout, batch_first=batch_first
+        # self.self_attn = nn.MultiheadAttention(
+        #     d_model, nhead, dropout=dropout, batch_first=batch_first
+        # )
+        # self.multihead_attn = nn.MultiheadAttention(
+        #     d_model, nhead, dropout=dropout, batch_first=batch_first
+        # )
+
+        self.self_attn = LinearAttention(
+            dim=d_model,
+            heads=nhead,
+            dropout=dropout,
+            bias=True,
+            context_dim=None  # self-attention
         )
-        self.multihead_attn = nn.MultiheadAttention(
-            d_model, nhead, dropout=dropout, batch_first=batch_first
+        
+        self.multihead_attn = LinearAttention(
+            dim=d_model,
+            heads=nhead,
+            dropout=dropout,
+            bias=True,
+            context_dim=d_model  # cross-attention (q ≠ k = v)
         )
         # Feedforward
         self.linear1 = nn.Linear(d_model, dim_feedforward)

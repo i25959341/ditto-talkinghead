@@ -1,7 +1,6 @@
 set -euo pipefail
 # set -x
 
-conda activate ditto_train
 
 SECONDS=0
 
